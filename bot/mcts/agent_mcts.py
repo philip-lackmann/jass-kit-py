@@ -96,12 +96,22 @@ ROLLOUTS = {'random': rollout_random, 'heuristic': rollout_heuristic}
 # search
 # ---------------------------------------------------------------------------------------------------------------------
 
-def _iterate(root: Node, game: FastGame, rollout, rng, c_explore: float) -> None:
-    """One MCTS iteration on the determinized `game` (modified in place)."""
+def _iterate(root: Node, game: FastGame, rollout, rng, c_explore: float, my_team: int = 0,
+             opponent_policy=None) -> None:
+    """
+    One MCTS iteration on the determinized `game` (modified in place).
+
+    If `opponent_policy` is given, the opponents are not part of the tree: their moves are drawn from that policy
+    (an explicit model of the opponent, e.g. random play against a random bot), also during the rollout.
+    Otherwise both teams select moves by UCB1 (the opponent is assumed to play well).
+    """
     node = root
     path = []
     while not game.is_done():
         cards = cards_of(game.valid())
+        if opponent_policy is not None and game.player % 2 != my_team:
+            game.play(opponent_policy(game, cards, rng))
+            continue
         children = node.children
         untried = [c for c in cards if c not in children]
         if untried:
@@ -128,8 +138,13 @@ def _iterate(root: Node, game: FastGame, rollout, rng, c_explore: float) -> None
         game.play(best_card)
         path.append(node)
 
-    while not game.is_done():
-        game.play(rollout(game, cards_of(game.valid()), rng))
+    if opponent_policy is None:
+        while not game.is_done():
+            game.play(rollout(game, cards_of(game.valid()), rng))
+    else:
+        while not game.is_done():
+            policy = rollout if game.player % 2 == my_team else opponent_policy
+            game.play(policy(game, cards_of(game.valid()), rng))
 
     r0 = game.points[0] / 157.0
     for n in path:
@@ -139,7 +154,8 @@ def _iterate(root: Node, game: FastGame, rollout, rng, c_explore: float) -> None
 
 class MCTSAgent(Agent):
     def __init__(self, mode: str = 'ismcts', rollout: str = 'heuristic', seconds: float = None,
-                 iterations: int = None, c_explore: float = 0.7, pimc_samples: int = 20, seed: int = None):
+                 iterations: int = None, c_explore: float = 0.7, pimc_samples: int = 20, seed: int = None,
+                 opponent_model: str = None):
         """
         Args:
             mode: 'ismcts' or 'pimc'
@@ -148,6 +164,7 @@ class MCTSAgent(Agent):
             iterations: fixed number of iterations per card (reproducible, used for evaluation)
             c_explore: UCB1 exploration constant (rewards are in [0, 1])
             pimc_samples: number of determinizations (trees) for 'pimc'
+            opponent_model: None (opponents search like us), 'random' or 'heuristic': explicit opponent policy
         """
         assert mode in ('ismcts', 'pimc')
         self.mode = mode
@@ -156,6 +173,7 @@ class MCTSAgent(Agent):
         self.iterations = iterations
         self.c_explore = c_explore
         self.pimc_samples = pimc_samples
+        self.opponent_model = opponent_model
         self.rng = random.Random(seed)
         self._rule = RuleSchieber()
         self._trump_agent = RuleBasedAgentV2()
@@ -176,11 +194,12 @@ class MCTSAgent(Agent):
         """Run the search and return the visit count of each card at the root."""
         det = Determinizer(obs, self.rng)
         deadline = time.perf_counter() + self.seconds
+        opp = ROLLOUTS[self.opponent_model] if self.opponent_model else None
         if self.mode == 'ismcts':
             root = Node(-1)
             n = 0
             while self._continue(n, deadline):
-                _iterate(root, det.sample_game(), self.rollout, self.rng, self.c_explore)
+                _iterate(root, det.sample_game(), self.rollout, self.rng, self.c_explore, obs.player % 2, opp)
                 n += 1
             self.last_iterations = n
             return {c: ch.visits for c, ch in root.children.items()}
@@ -197,7 +216,7 @@ class MCTSAgent(Agent):
             n = 0
             while (n < per_sample_iterations) if per_sample_iterations else (
                     n % 8 != 0 or time.perf_counter() < sample_deadline):
-                _iterate(root, game.copy(), self.rollout, self.rng, self.c_explore)
+                _iterate(root, game.copy(), self.rollout, self.rng, self.c_explore, obs.player % 2, opp)
                 n += 1
             total += n
             for c, ch in root.children.items():

@@ -14,6 +14,8 @@ from agent_rule_based_v2 import RuleBasedAgentV2 as RuleBasedAgent
 from jass.game.const import next_player
 from jass.game.rule_schieber import RuleSchieber
 from mcts.agent_mcts import MCTSAgent
+from agent_adaptive import AdaptiveAgent, RULE_V2
+from agent_rule_based_v2 import RuleBasedAgentV2
 from mcts.fast_game import FastGame, cards_of, mask_from_one_hot
 
 # example messages from the interface definition (JassInterfaceV02.pdf)
@@ -33,6 +35,21 @@ CARD_REQUEST = {
                {"cards": ["DQ", "DA", "D8"], "first": 0}],
     "jassTyp": "SCHIEBER_1000",
     "player": [{"hand": []}, {"hand": ["D7", "D6", "HA", "HK", "H9", "H7", "H6", "C8"]}, {"hand": []}, {"hand": []}]}
+
+# complete round (last example of the interface definition, finished with its last trick), as sent to /game_info
+FINISHED_GAME = {
+    "version": "V0.2", "dealer": 3, "currentPlayer": -1, "playerView": 1, "trump": 5, "forehand": 0,
+    "tricks": [{"cards": ["CA", "CQ", "C10", "CJ"], "points": 15, "win": 0, "first": 2},
+               {"cards": ["D7", "D9", "DA", "DQ"], "points": 3, "win": 0, "first": 0},
+               {"cards": ["S8", "D10", "SQ", "SK"], "points": 25, "win": 0, "first": 0},
+               {"cards": ["C9", "C7", "C8", "S9"], "points": 8, "win": 3, "first": 0},
+               {"cards": ["HQ", "H8", "HJ", "HA"], "points": 13, "win": 2, "first": 3},
+               {"cards": ["S10", "S6", "S7", "C6"], "points": 32, "win": 1, "first": 2},
+               {"cards": ["DK", "D6", "HK", "SA"], "points": 19, "win": 0, "first": 1},
+               {"cards": ["H6", "H10", "H9", "D8"], "points": 29, "win": 0, "first": 0},
+               {"cards": ["DJ", "CK", "H7", "SJ"], "points": 13, "win": 0, "first": 0}],
+    "jassTyp": "SCHIEBER_1000",
+    "player": [{"hand": []}, {"hand": []}, {"hand": []}, {"hand": []}]}
 
 
 def observation(hand, forehand):
@@ -124,6 +141,15 @@ class TestMCTS(unittest.TestCase):
         self.assertLess(time.perf_counter() - start, 5.0)
 
 
+class TestAdaptive(unittest.TestCase):
+    def test_recognises_rule_based_v2_and_plays_legally(self):
+        from evaluate import deal, play_round
+        bot, opponent = AdaptiveAgent(iterations=50, seed=1), RuleBasedAgentV2()
+        for d in range(4):
+            play_round([bot, opponent, bot, opponent], deal(1, d), d % 4)
+        self.assertEqual(bot.detected, RULE_V2)
+
+
 class TestService(unittest.TestCase):
     def setUp(self):
         self.client = create_app().test_client()
@@ -148,6 +174,13 @@ class TestService(unittest.TestCase):
 
     def test_game_info_is_accepted(self):
         self.assertEqual(self.client.post('/rule_based/game_info', json=CARD_REQUEST).status_code, 200)
+        self.assertEqual(self.client.post('/adaptive/game_info', json=FINISHED_GAME).status_code, 200)
+        self.assertEqual(len(self.client.application.get_player_for_name('adaptive').profiler.decisions) > 0, True)
+
+    def test_final_bot_answers(self):
+        self.assertEqual(self.client.get('/final').status_code, 200)
+        response = self.client.post('/final/action_play_card', json=CARD_REQUEST)
+        self.assertIn(response.get_json()['card'], ['D7', 'D6'])
 
 
 if __name__ == '__main__':

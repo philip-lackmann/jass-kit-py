@@ -6,7 +6,10 @@ Wants=network-online.target
 [Service]
 User=ubuntu
 WorkingDirectory=/home/ubuntu/jass-kit-py/bot
-ExecStart=/home/ubuntu/jass-kit-py/bot/.venv/bin/gunicorn 'player_service:create_app()' --bind 0.0.0.0:8888 --workers 2 --timeout 30 --access-logfile -
+# time budget per card in seconds (the server allows 10 s per move)
+Environment=JASS_MCTS_SECONDS=2.0
+# one process (the adaptive bot keeps its opponent profile in memory), threads for parallel requests
+ExecStart=/home/ubuntu/jass-kit-py/bot/.venv/bin/gunicorn 'player_service:create_app()' --bind 0.0.0.0:8888 --workers 1 --threads 8 --timeout 30 --access-logfile -
 Restart=always
 RestartSec=3
 

@@ -51,6 +51,9 @@ def make_bot(name: str, seed: int):
         'mcts_large': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it * 3, seed=seed),
         'mcts_c03': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, c_explore=0.3, seed=seed),
         'mcts_c15': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, c_explore=1.5, seed=seed),
+        'mcts_opp_random': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed, opponent_model='random'),
+        'mcts_opp_heur': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed,
+                                           opponent_model='heuristic'),
     }
     if name.startswith('adaptive'):
         from agent_adaptive import make_adaptive
