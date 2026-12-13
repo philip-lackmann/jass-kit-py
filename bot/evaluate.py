@@ -59,9 +59,6 @@ def make_bot(name: str, seed: int):
         # determinized alpha-beta, e.g. ab_d1, ab_d2 (depth in tricks, exact endgame for the last 12 cards)
         from alphabeta.agent_alphabeta import AlphaBetaAgent
         return AlphaBetaAgent(depth=int(name[4:]), samples=12, endgame_cards=12, seed=seed)
-    if name.startswith('adaptive'):
-        from agent_adaptive import make_adaptive
-        return make_adaptive(name, iterations=it, seed=seed)
     return factories[name]()
 
 

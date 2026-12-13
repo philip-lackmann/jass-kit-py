@@ -37,25 +37,26 @@ The hand-scoring heuristic of the rule-based bot v2: each card gets points per t
 the mode with the highest score is chosen, and forehand pushes below a threshold of 68.
 _(Future work: replace it with a learned trump network, see section 6.)_
 
-## 2. Adaptive bot (`agent_adaptive.py`)
-Idea: other groups will most likely deploy a single method. If our bot recognises the opponent's type, it can switch
-to a strategy that exploits it.
-- **Recognition from play alone.** Requests contain no opponent identity, so at the end of every round (at our last
-  card, or on `/game_info`) the bot rebuilds the opponents' hands from the trick history. It then replays each
-  opponent decision through the rule-based bots v1 and v2.
-- **Classification.** A likelihood test over a sliding window of ~150 decisions compares the classes *random*,
-  *rule-based v1*, *rule-based v2* and *strong/unknown* (plays reasonable moves, but not deterministically).
-- **Switching.** MCTS normally assumes the opponents play well, because they search with UCB in the tree. Against
-  a recognised weak or rule-based opponent, the opponents are instead simulated with an explicit policy model
-  (random or greedy heuristic). The search then exploits their actual behaviour instead of fearing the best reply.
-- **Result:** _see section 4._
+## 2. Opponent adaptation (tried and dropped)
+Idea: other groups will most likely deploy a single method, so a bot that recognises the opponent's type could switch
+to a strategy that exploits it. Version 1 recognised opponents from their play alone, by replaying their decisions
+through the rule-based bots after each round. It switched the MCTS opponent model (random or greedy policy instead
+of best reply).
+- Recognition worked for deterministic rule bots after about one round. A random bot and a low-budget MCTS bot
+  could not be told apart.
+- Exploitation did not pay. Even with the opponent type known in advance, the explicit opponent model gained at
+  most a few points, within the confidence interval. The adaptive bot was not better than plain ISMCTS against any
+  opponent (section 4).
+- Rule bots are not a meaningful target class (every team's rules differ). The relevant opponents are search and DL
+  bots. The literature puts the opponent model into the *determinization* (which hidden hands are plausible given
+  the opponent's policy, Rebstock et al. 2019, Skat), not into the rollouts. That is left as future work, after the
+  DL policy exists (section 6). The adaptive bot was removed from the code; its results remain in `results/`.
 
 ## 3. Architecture and deployment
 - `player_service.py` serves the bots with the jass-kit Flask blueprint. `/globi` is a stable alias for the chosen
-  bot, so the tournament URL never changes. The `/game_info` view is replaced, so that finished games reach the
-  adaptive bot.
-- gunicorn runs with **one worker process and 8 threads**: the opponent profile lives in memory, and every request
-  ends after its wall-clock budget even when several games run in parallel.
+  bot, so the tournament URL never changes.
+- gunicorn runs with **8 threads**: every request ends after its wall-clock budget, even when several games run in
+  parallel.
 - systemd unit `deploy/jass-bot.service` with `Restart=always`. It survives reboots (Elastic IP).
 
 ## 4. Evaluation
@@ -67,33 +68,71 @@ Method (Exercise 6, `evaluate.py`):
 
 _Results tables: `results/comparison.md`, `results/opponent_model.md`. Summary:_
 
-RESULTS_PLACEHOLDER
+**Globi (ISMCTS) against the reference bots** (200 duplicate deals, seed 2026):
+
+| Opponent | Mean point difference per deal (95 % CI) | Games won |
+|---|---|---|
+| random | +83.1 ± 5.0 | 91.5 % |
+| rule-based v1 | +55.1 ± 4.6 | 78.0 % |
+| rule-based v2 | +13.7 ± 3.1 | 57.8 % |
+
+**MCTS variants** (ISMCTS vs PIMC, heuristic vs random rollouts, 375 / 1,500 / 4,500 iterations per card,
+exploration constant 0.3 / 0.7 / 1.5): none differs significantly from another in head-to-head play
+(all within ±3 points). Only 375 iterations is clearly weaker against v2 (+7.5 vs +13.7). Search quality saturates at
+about 1,500 iterations; the deployed 2 s budget gives several times that.
+
+**Adaptive bot v1** (same deals, `results/adaptive.md`): not better than plain ISMCTS against any opponent
+(random +79.6, v1 +52.2, v2 +10.2, PIMC +2.5 vs plain +83.1 / +55.1 / +13.7 / −0.5). An explicit opponent model
+gains at most a few points, within the confidence interval (`results/opponent_model.md`). **The tournament bot stays
+plain ISMCTS.**
+
+**Search opponents** (determinized alpha-beta at depth 1/2 tricks, MCTS variants): counter-strategy matrix in
+`results/search_matrix.md` _(TODO: summary)_.
 
 ## 5. Lessons learned
 - A well-made rule-based bot is a strong baseline. MCTS needed a fast simulator before it could beat it within
   the time budget.
 - Duplicate deals with confidence intervals are essential: win rates over a few hundred games are too noisy to
   tell variants apart.
-- With only a few rounds per opponent, telling opponents apart is easy for deterministic rule bots, and hard
-  between random play and a low-budget search bot. Both look "noisy" when compared with a rule bot.
+- MCTS parameters hardly matter once the search is fast enough; the next gains must come from better knowledge
+  (a learned trump choice, a learned policy and value), which matches the Jass literature (Niklaus et al. 2020: DMCTS for
+  card play, a neural network for trump selection).
+- Exploiting a known opponent through the rollout policy did not pay; recognising opponents from a few rounds
+  of play is hard beyond deterministic bots.
 
-## 6. Future plans
-1. **Deep neural trump selection** (Exercise 10): an MLP on the one-hot hand (+ forehand flag), trained with
-   cross-entropy on the Swisslos human games (`Training Data/`), compared against the heuristic and the classic ML
-   models. Inference exported to numpy, so it runs on the micro instance.
-2. **Learned card play** (Exercise 11): a policy network on features of the observation (hand, played cards per
-   player, current trick, trump, position), trained supervised on human games and then refined by self-play with
-   the team reward.
-3. **DL-augmented MCTS** (Exercise 12): the policy network as a prior in the selection (PUCT) and in the
-   rollouts, and a value network to cut rollouts short. A network could also predict the opponents' hands, for
-   better determinizations than uniform sampling.
-4. **Extended comparison study:** add the DL variants to the harness and look for opponent types against which
-   a different method wins (crossover). Self-play with a *diverse* opponent pool (rule, MCTS, DL), not only its own
-   past versions.
-5. **Adaptive bot v2:** switch between search and DL policies (not only MCTS opponent models). Classify the
-   opponents with a learned model on behavioural features, and keep a separate profile per match if the server
-   ever provides a game id.
-6. **Speed:** port the simulator to C++ (jass-kit-cpp) or numba to get 10–50x more iterations within the budget.
+## 6. Future plans: deep learning (following the course, Exercises 10–12)
+Training follows the course material: Keras / TensorFlow as in the lecture notebooks (`exercise10_KerasSimpleTrump`,
+`Trump Prediction with ML`), on the GPU Hub or locally. The data is the Swisslos human data provided in the course:
+`2018_10_18_trump.csv` for trump, and `Training Data/games/*.txt.gz` converted with jass-kit
+`examples/io/convert_games_to_obs_labels.py` for card play. Evaluation uses the existing duplicate-deal harness.
+
+1. **Deep neural trump** (Exercise 10, lectures E1/E2, F1–F3, G1/G2):
+   - Input: the 36 one-hot cards + the forehand flag. Output: softmax over 7 actions (6 trump modes + push).
+     Loss: categorical cross-entropy. Push is masked out when the player is not forehand.
+   - Data: hold out a stratified test set. As in the notebook exercise, optionally keep only good players, by user
+     id and `Training Data/stat/player_all_stat.json`.
+   - Experiments: depth and width, optimizers (SGD, Adam, ...), parameter count, and over/underfitting curves
+     (G1). Compare with the Exercise 8 models (logistic regression, random forest) and the current heuristic,
+     by accuracy and in play with the harness.
+2. **Learned card play** (Exercise 11):
+   - A policy network (softmax over 36 cards, invalid cards masked), trained supervised on the human games.
+   - Start with minimal features (hand, cards played, current trick, trump), then extend them (who played which
+     card, forehand, points so far). Keep the network small at first.
+   - Compare it as a bot against ISMCTS (Globi). The reward is the team's.
+3. **Deep-learning-augmented MCTS** (Exercise 12, lectures K2–K4, J2):
+   - The policy network enters as the prior in the selection (PUCT, as in AlphaGo / AlphaZero) and as the rollout
+     policy. A value network (expected team points from an observation) replaces or shortens the rollouts.
+   - Optionally refine by self-play (J2, policy gradients / PPO) with a *diverse* opponent pool (rule bots, ISMCTS,
+     alpha-beta, earlier networks), as the exercise warns against training only against its own past versions.
+4. **Comparison study, extended:** add the DL bots (trump network + heuristic play, policy-network bot,
+   DL-augmented MCTS) to the harness against random, rule-based, ISMCTS, PIMC and alpha-beta
+   (`alphabeta/agent_alphabeta.py`). Question: does any method win clearly against another, or against a specific
+   opponent type?
+5. **Deployment of networks:** the EC2 micro instance has too little memory for TensorFlow. Trained Keras weights are
+   exported to `.npz` and the forward pass (dense layers + ReLU + softmax) runs in numpy within the existing service.
+   The training code stays in Keras.
+6. **Optional, if a clear crossover appears in item 4:** revisit opponent adaptation against search and DL bots, with
+   policy-based inference in the determinization.
 
 ## 7. Submission checklist (due 08.01.2027)
 - [ ] Final tournament result and analysis (_TODO_ after 17.12.2026)

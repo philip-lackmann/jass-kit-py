@@ -4,7 +4,6 @@
 |---|---|
 | `/globi` | **tournament entry**: alias for the bot chosen in `player_service.py` (`FINAL_BOT`) |
 | `/mcts` | Information Set MCTS (`mcts/agent_mcts.py`), 2 s per card |
-| `/adaptive` | recognises the opponent type and adapts the MCTS opponent model (`agent_adaptive.py`); separate entry for own tests |
 | `/rule_based_v2`, `/rule_based` | rule-based bots (baselines) |
 
 URL to submit for the tournament: **`http://<elastic-ip>:8888/globi`**
@@ -15,7 +14,6 @@ From this directory (`jass-kit-py/bot`):
 - Serve locally: `flask --app player_service run --host=0.0.0.0 --port=8888`
 - Compare bots on fixed duplicate deals: `python evaluate.py --deals 200 --pairs mcts:rule_based_v2`
   (results are appended with `--out results/<file>.md`, see `results/comparison.md`)
-- Opponent recognition check: `python calibrate_profiler.py`
 
 ## Deploy the bot (first time)
 Connect from PowerShell:
@@ -31,7 +29,7 @@ Connect from PowerShell:
 2. `cd jass-kit-py && git pull origin && cd bot`
 3. `.venv/bin/pip install -r requirements.txt` (only needed if `requirements.txt` changed)
 4. `sudo cp deploy/jass-bot.service /etc/systemd/system/ && sudo systemctl daemon-reload` (the unit file changed
-   with the MCTS bot: one worker with 8 threads and `JASS_MCTS_SECONDS`)
+   with the MCTS bot: 8 threads and `JASS_MCTS_SECONDS`)
 5. `sudo systemctl restart jass-bot`
 6. `systemctl status jass-bot` should say `active (running)`; logs: `journalctl -u jass-bot -f`
 
@@ -41,7 +39,7 @@ keep the budget well below that (several games may be played in parallel on one 
 
 ## Check that it works
 1. Reachability: from your laptop, `curl http://<elastic-ip>:8888/globi` should return `Player globi here`
-   (also try `/mcts` and `/adaptive`).
+   (also try `/mcts`).
 2. Answer time: send a card request and check that it answers in about 2 s with a legal card (`D7` or `D6`):
    ```
    curl -s -w "\n%{time_total} s\n" -H "Content-Type: application/json" -X POST http://<elastic-ip>:8888/globi/action_play_card -d '{"version": "V0.2", "dealer": 1, "currentPlayer": 1, "playerView": 1, "trump": 4, "forehand": 0, "tricks": [{"cards": ["SQ", "S9", "S10", "SJ"], "points": 15, "win": 0, "first": 0}, {"cards": ["DQ", "DA", "D8"], "first": 0}], "jassTyp": "SCHIEBER_1000", "player": [{"hand": []}, {"hand": ["D7", "D6", "HA", "HK", "H9", "H7", "H6", "C8"]}, {"hand": []}, {"hand": []}]}'
@@ -50,10 +48,4 @@ keep the budget well below that (several games may be played in parallel on one 
 3. Test tournament: register `http://<elastic-ip>:8888/globi` on http://jass.dl4g.labservices.ch and run a test game
    against the provided bots. Watch `journalctl -u jass-bot -f`: there must be no `Error in action_...` lines, and
    each request should take about 2 s.
-4. Adaptive bot: register `http://<elastic-ip>:8888/adaptive` as a second bot on the jass server and play it against
-   other bots. While or after it plays, `curl http://<elastic-ip>:8888/adaptive/profile` shows the detected opponent
-   class (`random`, `rule_based`, `rule_based_v2` or `strong`), the MCTS opponent model in use and the statistics.
-   Class changes are also logged (`journalctl -u jass-bot | grep "opponent class"`). The profile spans all games the
-   adaptive bot plays (the server sends no game id), so test against one opponent at a time; restart the service to
-   reset it.
-5. Reboots: run `sudo reboot` on the server, wait a minute, and repeat check 1.
+4. Reboots: run `sudo reboot` on the server, wait a minute, and repeat check 1.
