@@ -9,6 +9,8 @@ from extension.rule_schieber_extension import unseen_cards, void_colors
 from mcts.fast_game import COLOR, FastGame, mask_from_one_hot, mask_of
 
 MAX_TRIES = 30
+# samples drawn per determinization at most to satisfy the trump declaration model (rejection sampling)
+MAX_DECLARATION_TRIES = 25
 
 
 class Determinizer:
@@ -18,20 +20,24 @@ class Determinizer:
     (from void_colors, which already handles the trump/Buur exceptions).
     """
 
-    def __init__(self, obs: GameObservation, rng: random.Random):
+    def __init__(self, obs: GameObservation, rng: random.Random, declaration=None):
         self.rng = rng
         self.me = obs.player
         self.my_hand = mask_from_one_hot(obs.hand)
         self.unseen = [int(c) for c in range(36) if unseen_cards(obs)[c]]
         voids = void_colors(obs)
 
-        # number of cards still to be played by each player
+        # number of cards still to be played by each player, and the cards each one played (for its starting hand)
         played = [0, 0, 0, 0]
+        self.played_mask = [0, 0, 0, 0]
         for t in range(min(obs.nr_tricks + 1, 9)):
             first = obs.trick_first_player[t]
             for pos in range(4):
                 if obs.tricks[t, pos] != -1:
                     played[(first - pos) % 4] += 1
+                    self.played_mask[(first - pos) % 4] |= 1 << int(obs.tricks[t, pos])
+        # optional mcts.trump_model.DeclarationModel: prefer samples consistent with how trump was declared
+        self.declaration = declaration
         self.sizes = [9 - n for n in played]
         self.others = [p for p in range(4) if p != self.me]
 
@@ -48,6 +54,17 @@ class Determinizer:
 
     def sample_hands(self):
         """List of 4 hand bitmasks: our real hand and a consistent random guess for the others."""
+        if self.declaration is None:
+            return self._sample_with_voids()
+        hands = None
+        for _ in range(MAX_DECLARATION_TRIES):
+            hands = self._sample_with_voids()
+            start = [hands[p] | self.played_mask[p] for p in range(4)]
+            if self.declaration.accept(start, self.rng):
+                return hands
+        return hands
+
+    def _sample_with_voids(self):
         for _ in range(MAX_TRIES):
             hands = self._try_sample(use_voids=True)
             if hands is not None:

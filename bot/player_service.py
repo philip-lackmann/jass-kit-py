@@ -21,7 +21,7 @@ from agent_rule_based_v2 import RuleBasedAgentV2
 from mcts.agent_mcts import MCTSAgent
 
 # which registered bot the tournament plays (decided by the evaluation, see FACTSHEET.md)
-FINAL_BOT = 'mcts'
+FINAL_BOT = 'mcts_trump'
 
 
 def create_app():
@@ -30,6 +30,8 @@ def create_app():
     app.add_player('rule_based', RuleBasedAgent())
     app.add_player('rule_based_v2', RuleBasedAgentV2())
     app.add_player('mcts', MCTSAgent())
+    # ISMCTS + trump chosen by simulating sampled deals (+4.8 points per deal vs plain ISMCTS, results/trump_knowledge.md)
+    app.add_player('mcts_trump', MCTSAgent(trump='simulation'))
     # stable name for the tournament: always points to the best bot
     app.add_player('globi', app.get_player_for_name(FINAL_BOT))
     return app

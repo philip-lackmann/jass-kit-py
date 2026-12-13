@@ -4,6 +4,7 @@
 |---|---|
 | `/globi` | **tournament entry**: alias for the bot chosen in `player_service.py` (`FINAL_BOT`) |
 | `/mcts` | Information Set MCTS (`mcts/agent_mcts.py`), 2 s per card |
+| `/mcts_trump` | ISMCTS + trump selection by simulating sampled deals (`mcts/trump_model.py`); current `/globi` |
 | `/rule_based_v2`, `/rule_based` | rule-based bots (baselines) |
 
 URL to submit for the tournament: **`http://<elastic-ip>:8888/globi`**

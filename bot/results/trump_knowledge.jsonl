@@ -1,0 +1,4 @@
+{"a": "mcts_inf", "b": "mcts", "deals": 400, "mean_diff": 1.2225, "ci": 2.2984775547412077, "win_rate": 0.49125}
+{"a": "mcts_trump", "b": "mcts", "deals": 400, "mean_diff": 4.8125, "ci": 3.0206144090060114, "win_rate": 0.52125}
+{"a": "mcts_trump_inf", "b": "mcts", "deals": 400, "mean_diff": 5.205, "ci": 3.052859713937484, "win_rate": 0.5275}
+{"a": "mcts_trump", "b": "rule_based_v2", "deals": 200, "mean_diff": 15.41, "ci": 4.327645126033836, "win_rate": 0.5875}

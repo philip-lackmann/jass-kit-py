@@ -7,7 +7,7 @@
 |---|---|
 | Team | Philip Lackmann _(TODO: second member, if any)_ |
 | Bot name / URL | `globi` – `http://<elastic-ip>:8888/globi` |
-| Approach | Information Set Monte Carlo Tree Search (SO-ISMCTS) with heuristic rollouts; rule-based trump selection |
+| Approach | Information Set Monte Carlo Tree Search (SO-ISMCTS) with heuristic rollouts; trump selection by simulation |
 | Language / libs | Python 3.12, numpy, jass-kit 2.0.5, Flask + gunicorn |
 | Hosting | AWS EC2 (t2/t3.micro), systemd service, 2 s thinking time per card |
 | Source | `jass-kit-py/bot/` (bot, evaluation harness, tests) |
@@ -32,10 +32,14 @@
 - **Time budget.** 2 s of wall-clock time per card (`JASS_MCTS_SECONDS`), well below the server's 10 s limit. If only
   one card is legal it is played at once.
 
-### Trump selection
-The hand-scoring heuristic of the rule-based bot v2: each card gets points per trump mode (Buur 25, Nell 19, ...),
-the mode with the highest score is chosen, and forehand pushes below a threshold of 68.
-_(Future work: replace it with a learned trump network, see section 6.)_
+### Trump selection by simulation (`mcts/trump_model.py`)
+The unknown 27 cards are dealt to the other players up to 400 times. Each deal is played out under every one of the
+6 trump modes with the greedy rollout policy (the same deals for all modes), and the mode with the most points for our
+team is chosen. Push is valued by letting the partner choose with its heuristic on its sampled hand. If the partner
+pushed to us, only partner hands that our partner's rule would have pushed are kept. The first version used the
+hand-scoring heuristic of the rule-based bot v2 (Buur 25, Nell 19, ..., push below 68). Simulation beats it by
++4.8 ± 3.0 points per deal (section 4).
+_(Future work: compare with a learned trump network, see section 6.)_
 
 ## 2. Opponent adaptation (tried and dropped)
 Idea: other groups will most likely deploy a single method, so a bot that recognises the opponent's type could switch
@@ -85,6 +89,14 @@ about 1,500 iterations; the deployed 2 s budget gives several times that.
 (random +79.6, v1 +52.2, v2 +10.2, PIMC +2.5 vs plain +83.1 / +55.1 / +13.7 / −0.5). An explicit opponent model
 gains at most a few points, within the confidence interval (`results/opponent_model.md`). **The tournament bot stays
 plain ISMCTS.**
+
+**Trump knowledge** (`results/trump_knowledge.md`, 400 duplicate deals against Globi v1 = ISMCTS with heuristic
+trump):
+- Trump selection by simulation: **+4.8 ± 3.0** (significant). Against rule-based v2: +15.4 ± 4.3 (v1: +13.7).
+  This is Globi v2 (`/globi` → `mcts_trump`).
+- Inference from the trump declaration (sampling hidden hands so that the declarer holds a hand that fits its trump
+  and a pusher a weak one; only ~31 % of uniform samples are consistent): +1.2 ± 2.3, not significant. Combined
+  with simulated trump: +5.2 ± 3.1. Not deployed, since it costs search time per card for no measurable gain.
 
 **Search opponents** (`results/search_matrix.md`, 150 duplicate deals, seed 77). Opponents: determinized alpha-beta
 searching 1 or 2 tricks ahead with an exact endgame for the last 12 cards, and MCTS variants.

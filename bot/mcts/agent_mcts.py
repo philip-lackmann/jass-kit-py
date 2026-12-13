@@ -27,6 +27,7 @@ from jass.game.rule_schieber import RuleSchieber
 
 from agent_rule_based_v2 import RuleBasedAgentV2
 from mcts.determinize import Determinizer
+from mcts.trump_model import DeclarationModel, select_trump_by_simulation
 from mcts.fast_game import COLOR, RANK, VALUE, FastGame, cards_of, trick_winner_pos
 
 DEFAULT_SECONDS = float(os.environ.get('JASS_MCTS_SECONDS', '2.0'))
@@ -155,7 +156,8 @@ def _iterate(root: Node, game: FastGame, rollout, rng, c_explore: float, my_team
 class MCTSAgent(Agent):
     def __init__(self, mode: str = 'ismcts', rollout: str = 'heuristic', seconds: float = None,
                  iterations: int = None, c_explore: float = 0.7, pimc_samples: int = 20, seed: int = None,
-                 opponent_model: str = None):
+                 opponent_model: str = None, trump: str = 'heuristic', inference: bool = False,
+                 trump_seconds: float = None, trump_samples: int = 400):
         """
         Args:
             mode: 'ismcts' or 'pimc'
@@ -165,6 +167,9 @@ class MCTSAgent(Agent):
             c_explore: UCB1 exploration constant (rewards are in [0, 1])
             pimc_samples: number of determinizations (trees) for 'pimc'
             opponent_model: None (opponents search like us), 'random' or 'heuristic': explicit opponent policy
+            trump: 'heuristic' (hand scoring of the rule-based bot v2) or 'simulation' (play out sampled deals)
+            inference: sample hidden hands consistent with the trump declaration (declarer strong, pusher weak)
+            trump_seconds / trump_samples: budget of the trump simulation (default: same time budget as a card)
         """
         assert mode in ('ismcts', 'pimc')
         self.mode = mode
@@ -174,13 +179,24 @@ class MCTSAgent(Agent):
         self.c_explore = c_explore
         self.pimc_samples = pimc_samples
         self.opponent_model = opponent_model
+        assert trump in ('heuristic', 'simulation')
+        self.trump = trump
+        self.inference = inference
+        self.trump_seconds = self.seconds if trump_seconds is None else trump_seconds
+        self.trump_samples = trump_samples
         self.rng = random.Random(seed)
         self._rule = RuleSchieber()
         self._trump_agent = RuleBasedAgentV2()
         self.last_iterations = 0
 
     def action_trump(self, obs: GameObservation) -> int:
-        return self._trump_agent.action_trump(obs)
+        if self.trump == 'heuristic':
+            return self._trump_agent.action_trump(obs)
+        from mcts.fast_game import mask_from_one_hot
+        return select_trump_by_simulation(mask_from_one_hot(obs.hand), obs.player, obs.dealer,
+                                          may_push=obs.forehand == -1, rng=self.rng, rollout=ROLLOUTS['heuristic'],
+                                          seconds=self.trump_seconds, max_samples=self.trump_samples,
+                                          partner_pushed=obs.forehand == 0)
 
     def action_play_card(self, obs: GameObservation) -> int:
         valid = np.flatnonzero(self._rule.get_valid_cards_from_obs(obs))
@@ -192,7 +208,12 @@ class MCTSAgent(Agent):
 
     def search(self, obs: GameObservation) -> dict:
         """Run the search and return the visit count of each card at the root."""
-        det = Determinizer(obs, self.rng)
+        declaration = None
+        if self.inference:
+            # the partner is our own bot: with heuristic trump selection its decision rule is known exactly
+            declaration = DeclarationModel(obs.player, obs.dealer, obs.forehand, obs.declared_trump, obs.trump,
+                                           partner_uses_heuristic=self.trump == 'heuristic')
+        det = Determinizer(obs, self.rng, declaration)
         deadline = time.perf_counter() + self.seconds
         opp = ROLLOUTS[self.opponent_model] if self.opponent_model else None
         if self.mode == 'ismcts':

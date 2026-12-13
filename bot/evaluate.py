@@ -33,6 +33,8 @@ from agent_rule_based_v2 import RuleBasedAgentV2
 # iterations per card for the MCTS variants in the study (reproducible and independent of the machine's speed);
 # the deployed bot uses a time budget instead
 STUDY_ITERATIONS = int(os.environ.get('JASS_STUDY_ITERATIONS', '1500'))
+# sampled deals per trump decision for the simulated trump selection (reproducible, like the iterations)
+TRUMP_SAMPLES = int(os.environ.get('JASS_STUDY_TRUMP_SAMPLES', '300'))
 
 
 def make_bot(name: str, seed: int):
@@ -51,6 +53,12 @@ def make_bot(name: str, seed: int):
         'mcts_large': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it * 3, seed=seed),
         'mcts_c03': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, c_explore=0.3, seed=seed),
         'mcts_c15': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, c_explore=1.5, seed=seed),
+        # trump knowledge: simulated trump selection and/or inference from the trump declaration
+        'mcts_inf': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed, inference=True),
+        'mcts_trump': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed, trump='simulation',
+                                        trump_seconds=60, trump_samples=TRUMP_SAMPLES),
+        'mcts_trump_inf': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed, trump='simulation',
+                                            trump_seconds=60, trump_samples=TRUMP_SAMPLES, inference=True),
         'mcts_opp_random': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed, opponent_model='random'),
         'mcts_opp_heur': lambda: MCTSAgent('ismcts', 'heuristic', iterations=it, seed=seed,
                                            opponent_model='heuristic'),

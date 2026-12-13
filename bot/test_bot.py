@@ -124,6 +124,29 @@ class TestMCTS(unittest.TestCase):
         self.assertLess(time.perf_counter() - start, 5.0)
 
 
+class TestTrumpModel(unittest.TestCase):
+    def test_fast_heuristic_matches_rule_based_v2(self):
+        from mcts.trump_model import heuristic_choice
+        rng = np.random.default_rng(3)
+        bot = RuleBasedAgent()
+        for _ in range(500):
+            cards = rng.choice(36, 9, replace=False)
+            for forehand in (-1, 0):
+                obs = GameObservation()
+                obs.hand[cards] = 1
+                obs.forehand = forehand
+                mask = sum(1 << int(c) for c in cards)
+                self.assertEqual(heuristic_choice(mask, may_push=forehand == -1), bot.action_trump(obs))
+
+    def test_trump_simulation_and_inference_play_legal_games(self):
+        arena = Arena(nr_games_to_play=6, check_move_validity=True, print_every_x_games=1000)
+        bot = MCTSAgent(iterations=100, trump='simulation', trump_samples=50, inference=True, seed=1)
+        opponent = AgentRandomSchieber()
+        arena.set_players(bot, opponent, bot, opponent)
+        arena.play_all_games()
+        self.assertEqual(arena.nr_games_played, 6)
+
+
 class TestService(unittest.TestCase):
     def setUp(self):
         self.client = create_app().test_client()
