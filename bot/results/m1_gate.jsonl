@@ -1,0 +1,2 @@
+{"a": "mcts", "b": "rule_based_v2", "deals": 200, "mean_diff": 13.735, "ci": 3.0598038427291216, "win_rate": 0.5775}
+{"a": "mcts", "b": "random", "deals": 200, "mean_diff": 79.355, "ci": 5.365736792691401, "win_rate": 0.8875}

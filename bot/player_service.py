@@ -8,7 +8,8 @@ In production (Linux only), deploy/jass-bot.service runs it with gunicorn instea
 
     gunicorn 'player_service:create_app()' --bind 0.0.0.0:8888 --workers 2 --timeout 30 --access-logfile -
 
-The bot URL is then http://<public-host>:8888/rule_based
+The tournament bot URL is http://<public-host>:8888/final
+The MCTS time budget per card is set with the environment variable JASS_MCTS_SECONDS (default 2.0).
 """
 import logging
 
@@ -16,6 +17,7 @@ from jass.service.player_service_app import PlayerServiceApp
 
 from agent_rule_based import RuleBasedAgent
 from agent_rule_based_v2 import RuleBasedAgentV2
+from mcts.agent_mcts import MCTSAgent
 
 
 def create_app():
@@ -23,4 +25,8 @@ def create_app():
     app = PlayerServiceApp('player_service')
     app.add_player('rule_based', RuleBasedAgent())
     app.add_player('rule_based_v2', RuleBasedAgentV2())
+    mcts = MCTSAgent()
+    app.add_player('mcts', mcts)
+    # stable name for the tournament: always points to the best bot
+    app.add_player('final', mcts)
     return app

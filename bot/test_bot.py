@@ -10,7 +10,11 @@ from jass.game.const import CLUBS, OBE_ABE, PUSH, UNE_UFE, card_ids
 from jass.game.game_observation import GameObservation
 
 from player_service import create_app
-from agent_rule_based_v2 import RuleBasedAgent
+from agent_rule_based_v2 import RuleBasedAgentV2 as RuleBasedAgent
+from jass.game.const import next_player
+from jass.game.rule_schieber import RuleSchieber
+from mcts.agent_mcts import MCTSAgent
+from mcts.fast_game import FastGame, cards_of, mask_from_one_hot
 
 # example messages from the interface definition (JassInterfaceV02.pdf)
 TRUMP_REQUEST = {
@@ -69,6 +73,57 @@ class TestRules(unittest.TestCase):
         self.assertEqual(arena.nr_games_played, 200)
 
 
+class TestFastGame(unittest.TestCase):
+    def test_matches_reference_rules(self):
+        # play random rounds with both simulators side by side and compare valid cards, winners and points
+        rng = np.random.default_rng(1)
+        rule = RuleSchieber()
+        for _ in range(2000):
+            deal = rng.permutation(36).reshape(4, 9)
+            hands = np.zeros((4, 36), np.int32)
+            for p in range(4):
+                hands[p, deal[p]] = 1
+            trump = int(rng.integers(6))
+            first = int(rng.integers(4))
+            game = FastGame([mask_from_one_hot(h) for h in hands], trump, first, [], first, 0, [0, 0])
+            trick, player, points = [], first, [0, 0]
+            for nr in range(36):
+                ref_valid = rule.get_valid_cards(hands[player], np.array(trick + [-1] * (4 - len(trick))),
+                                                 len(trick), trump)
+                self.assertEqual(sorted(cards_of(game.valid())), list(np.flatnonzero(ref_valid)))
+                card = int(rng.choice(np.flatnonzero(ref_valid)))
+                hands[player, card] = 0
+                trick.append(card)
+                game.play(card)
+                if len(trick) == 4:
+                    winner = rule.calc_winner(np.array(trick), first, trump)
+                    points[winner % 2] += rule.calc_points(np.array(trick), nr == 35, trump)
+                    trick, first, player = [], winner, winner
+                else:
+                    player = next_player[player]
+                self.assertEqual(game.player, player)
+            self.assertEqual(game.points, points)
+
+
+class TestMCTS(unittest.TestCase):
+    def test_full_games_are_legal(self):
+        for mode in ('ismcts', 'pimc'):
+            arena = Arena(nr_games_to_play=10, check_move_validity=True, print_every_x_games=1000)
+            bot, opponent = MCTSAgent(mode=mode, iterations=100), AgentRandomSchieber()
+            arena.set_players(bot, opponent, bot, opponent)
+            arena.play_all_games()
+            self.assertEqual(arena.nr_games_played, 10)
+
+    def test_service_answers_within_budget(self):
+        import time
+        client = create_app().test_client()
+        start = time.perf_counter()
+        response = client.post('/mcts/action_play_card', json=CARD_REQUEST)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(response.get_json()['card'], ['D7', 'D6'])
+        self.assertLess(time.perf_counter() - start, 5.0)
+
+
 class TestService(unittest.TestCase):
     def setUp(self):
         self.client = create_app().test_client()
@@ -77,11 +132,11 @@ class TestService(unittest.TestCase):
         self.assertEqual(self.client.get('/rule_based').status_code, 200)
 
     def test_trump_requests(self):
-        response = self.client.post('/rule_based/action_trump', json=TRUMP_REQUEST)
+        response = self.client.post('/rule_based_v2/action_trump', json=TRUMP_REQUEST)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()['trump'], PUSH)  # weak hand, see test_forehand_pushes_weak_hand
 
-        response = self.client.post('/rule_based/action_trump', json=TRUMP_REQUEST_AFTER_PUSH)
+        response = self.client.post('/rule_based_v2/action_trump', json=TRUMP_REQUEST_AFTER_PUSH)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()['trump'], CLUBS)
 
