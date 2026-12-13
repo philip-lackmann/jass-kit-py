@@ -86,8 +86,15 @@ about 1,500 iterations; the deployed 2 s budget gives several times that.
 gains at most a few points, within the confidence interval (`results/opponent_model.md`). **The tournament bot stays
 plain ISMCTS.**
 
-**Search opponents** (determinized alpha-beta at depth 1/2 tricks, MCTS variants): counter-strategy matrix in
-`results/search_matrix.md` _(TODO: summary)_.
+**Search opponents** (`results/search_matrix.md`, 150 duplicate deals, seed 77). Opponents: determinized alpha-beta
+searching 1 or 2 tricks ahead with an exact endgame for the last 12 cards, and MCTS variants.
+- Every MCTS strategy beats alpha-beta by a similar margin: about +37 against depth 1 and +25 against depth 2. Depth 2
+  beats depth 1 by +19.6. A short search horizon with only trick points as its goal is clearly weaker than full
+  playouts.
+- MCTS against MCTS variants (fewer iterations, PIMC, random rollouts) stays within about ±5 points.
+- **No crossover:** no strategy is best against one opponent type and worse against another. Modelling the
+  opponents with the greedy heuristic is even slightly worse against MCTS opponents (−6.6 ± 3.6). This confirms
+  dropping opponent adaptation between search methods.
 
 ## 5. Lessons learned
 - A well-made rule-based bot is a strong baseline. MCTS needed a fast simulator before it could beat it within
