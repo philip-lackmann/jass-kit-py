@@ -4,7 +4,7 @@
 |---|---|
 | `/globi` | **tournament entry**: alias for the bot chosen in `player_service.py` (`FINAL_BOT`) |
 | `/mcts` | Information Set MCTS (`mcts/agent_mcts.py`), 2 s per card |
-| `/adaptive` | recognises the opponent type and adapts the MCTS opponent model (`agent_adaptive.py`) |
+| `/adaptive` | recognises the opponent type and adapts the MCTS opponent model (`agent_adaptive.py`); separate entry for own tests |
 | `/rule_based_v2`, `/rule_based` | rule-based bots (baselines) |
 
 URL to submit for the tournament: **`http://<elastic-ip>:8888/globi`**
@@ -50,4 +50,10 @@ keep the budget well below that (several games may be played in parallel on one 
 3. Test tournament: register `http://<elastic-ip>:8888/globi` on http://jass.dl4g.labservices.ch and run a test game
    against the provided bots. Watch `journalctl -u jass-bot -f`: there must be no `Error in action_...` lines, and
    each request should take about 2 s.
-4. Reboots: run `sudo reboot` on the server, wait a minute, and repeat check 1.
+4. Adaptive bot: register `http://<elastic-ip>:8888/adaptive` as a second bot on the jass server and play it against
+   other bots. While or after it plays, `curl http://<elastic-ip>:8888/adaptive/profile` shows the detected opponent
+   class (`random`, `rule_based`, `rule_based_v2` or `strong`), the MCTS opponent model in use and the statistics.
+   Class changes are also logged (`journalctl -u jass-bot | grep "opponent class"`). The profile spans all games the
+   adaptive bot plays (the server sends no game id), so test against one opponent at a time; restart the service to
+   reset it.
+5. Reboots: run `sudo reboot` on the server, wait a minute, and repeat check 1.

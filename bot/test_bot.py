@@ -177,6 +177,13 @@ class TestService(unittest.TestCase):
         self.assertEqual(self.client.post('/adaptive/game_info', json=FINISHED_GAME).status_code, 200)
         self.assertEqual(len(self.client.application.get_player_for_name('adaptive').profiler.decisions) > 0, True)
 
+    def test_adaptive_profile(self):
+        self.client.post('/adaptive/game_info', json=FINISHED_GAME)
+        response = self.client.get('/adaptive/profile')
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(response.get_json()['stats']['n'], 0)
+        self.assertEqual(self.client.get('/mcts/profile').status_code, 404)
+
     def test_globi_bot_answers(self):
         self.assertEqual(self.client.get('/globi').status_code, 200)
         response = self.client.post('/globi/action_play_card', json=CARD_REQUEST)

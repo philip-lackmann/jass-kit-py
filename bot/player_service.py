@@ -38,7 +38,21 @@ def create_app():
     # stable name for the tournament: always points to the best bot
     app.add_player('globi', app.get_player_for_name(FINAL_BOT))
     _forward_game_info(app)
+    _add_profile_route(app)
     return app
+
+
+def _add_profile_route(app: PlayerServiceApp):
+    """
+    GET /<player>/profile: for bots with an opponent profiler (adaptive), show the detected opponent class, the
+    strategy in use and the profile statistics. Read-only, for testing on the jass server.
+    """
+    @app.route('/<string:player_name>/profile', methods=['GET'])
+    def profile(player_name: str):
+        player = app.get_player_for_name(player_name)
+        if player is None or not hasattr(player, 'profile'):
+            return jsonify(error='player has no opponent profile'), HTTPStatus.NOT_FOUND
+        return jsonify(player.profile()), HTTPStatus.OK
 
 
 def _forward_game_info(app: PlayerServiceApp):

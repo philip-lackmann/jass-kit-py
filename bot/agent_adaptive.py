@@ -217,6 +217,13 @@ class AdaptiveAgent(Agent):
                 logging.info('opponent class %s -> %s %s', previous, self.detected, self.profiler.stats())
         return self.mcts[self.strategy[self.detected]].action_play_card(obs)
 
+    def profile(self) -> dict:
+        """Current opponent profile, for the /profile endpoint."""
+        return dict(detected=self.detected, opponent_model=self.strategy[self.detected],
+                    stats=self.profiler.stats(),
+                    log_likelihoods={k: round(v, 1) for k, v in self.profiler.log_likelihoods().items()},
+                    history=self.history[-20:])
+
     def game_info(self, obs: GameObservation) -> None:
         """Complete round from the server's /game_info message (if it is sent): profile it as well."""
         if obs.player_view >= 0 and self.profiler.observe(copy.copy(obs), obs.player_view % 2):
