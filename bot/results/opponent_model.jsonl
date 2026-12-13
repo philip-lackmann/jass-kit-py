@@ -1,0 +1,8 @@
+{"a": "mcts", "b": "random", "deals": 120, "mean_diff": 75.675, "ci": 6.597248949818579, "win_rate": 0.8875}
+{"a": "mcts_opp_random", "b": "random", "deals": 120, "mean_diff": 80.3, "ci": 7.441640215573393, "win_rate": 0.8958333333333334}
+{"a": "mcts", "b": "rule_based_v2", "deals": 120, "mean_diff": 12.8, "ci": 4.779749570927781, "win_rate": 0.5541666666666667}
+{"a": "mcts_opp_heur", "b": "rule_based_v2", "deals": 120, "mean_diff": 14.841666666666667, "ci": 4.74338715263034, "win_rate": 0.5666666666666667}
+{"a": "mcts", "b": "rule_based", "deals": 120, "mean_diff": 60.791666666666664, "ci": 6.307256732023845, "win_rate": 0.8166666666666667}
+{"a": "mcts_opp_heur", "b": "rule_based", "deals": 120, "mean_diff": 55.958333333333336, "ci": 6.349829427486217, "win_rate": 0.8166666666666667}
+{"a": "mcts_opp_random", "b": "mcts", "deals": 120, "mean_diff": -1.15, "ci": 3.7723216859065425, "win_rate": 0.5041666666666667}
+{"a": "mcts_opp_heur", "b": "mcts", "deals": 120, "mean_diff": -4.558333333333334, "ci": 4.691080058058176, "win_rate": 0.4625}

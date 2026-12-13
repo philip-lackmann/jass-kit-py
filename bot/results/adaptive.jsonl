@@ -1,0 +1,6 @@
+{"a": "adaptive", "b": "random", "deals": 200, "mean_diff": 79.555, "ci": 5.51082910667851, "win_rate": 0.8975}
+{"a": "adaptive", "b": "rule_based", "deals": 200, "mean_diff": 52.175, "ci": 4.919177121507603, "win_rate": 0.765}
+{"a": "adaptive", "b": "rule_based_v2", "deals": 200, "mean_diff": 10.185, "ci": 3.5266612744810946, "win_rate": 0.5525}
+{"a": "adaptive", "b": "mcts_pimc", "deals": 200, "mean_diff": 2.505, "ci": 3.1387995528489587, "win_rate": 0.51}
+{"a": "mcts", "b": "mcts_pimc", "deals": 200, "mean_diff": -0.53, "ci": 2.981594931319873, "win_rate": 0.485}
+{"a": "adaptive", "b": "mcts", "deals": 200, "mean_diff": -0.475, "ci": 2.922975120106878, "win_rate": 0.49}
