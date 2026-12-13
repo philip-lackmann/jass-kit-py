@@ -9,7 +9,7 @@ adaptive bot keeps its opponent profile in memory) with several threads (each re
 
     gunicorn 'player_service:create_app()' --bind 0.0.0.0:8888 --workers 1 --threads 8 --timeout 30 --access-logfile -
 
-The tournament bot URL is http://<public-host>:8888/final
+The tournament bot URL is http://<public-host>:8888/globi
 The MCTS time budget per card is set with the environment variable JASS_MCTS_SECONDS (default 2.0).
 """
 import logging
@@ -36,7 +36,7 @@ def create_app():
     app.add_player('mcts', MCTSAgent())
     app.add_player('adaptive', AdaptiveAgent())
     # stable name for the tournament: always points to the best bot
-    app.add_player('final', app.get_player_for_name(FINAL_BOT))
+    app.add_player('globi', app.get_player_for_name(FINAL_BOT))
     _forward_game_info(app)
     return app
 

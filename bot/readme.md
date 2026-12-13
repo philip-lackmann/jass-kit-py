@@ -1,13 +1,13 @@
-# Jass bot
+# Jass bot "Globi"
 
 | Path | Bot |
 |---|---|
-| `/final` | **tournament entry**: alias for the bot chosen in `player_service.py` (`FINAL_BOT`) |
+| `/globi` | **tournament entry**: alias for the bot chosen in `player_service.py` (`FINAL_BOT`) |
 | `/mcts` | Information Set MCTS (`mcts/agent_mcts.py`), 2 s per card |
 | `/adaptive` | recognises the opponent type and adapts the MCTS opponent model (`agent_adaptive.py`) |
 | `/rule_based_v2`, `/rule_based` | rule-based bots (baselines) |
 
-URL to submit for the tournament: **`http://<elastic-ip>:8888/final`**
+URL to submit for the tournament: **`http://<elastic-ip>:8888/globi`**
 
 ## Local development
 From this directory (`jass-kit-py/bot`):
@@ -40,14 +40,14 @@ keep the budget well below that (several games may be played in parallel on one 
 `/etc/systemd/system/jass-bot.service`, then `sudo systemctl daemon-reload && sudo systemctl restart jass-bot`.
 
 ## Check that it works
-1. Reachability: from your laptop, `curl http://<elastic-ip>:8888/final` should return `Player final here`
+1. Reachability: from your laptop, `curl http://<elastic-ip>:8888/globi` should return `Player globi here`
    (also try `/mcts` and `/adaptive`).
 2. Answer time: send a card request and check that it answers in about 2 s with a legal card (`D7` or `D6`):
    ```
-   curl -s -w "\n%{time_total} s\n" -H "Content-Type: application/json" -X POST http://<elastic-ip>:8888/final/action_play_card -d '{"version": "V0.2", "dealer": 1, "currentPlayer": 1, "playerView": 1, "trump": 4, "forehand": 0, "tricks": [{"cards": ["SQ", "S9", "S10", "SJ"], "points": 15, "win": 0, "first": 0}, {"cards": ["DQ", "DA", "D8"], "first": 0}], "jassTyp": "SCHIEBER_1000", "player": [{"hand": []}, {"hand": ["D7", "D6", "HA", "HK", "H9", "H7", "H6", "C8"]}, {"hand": []}, {"hand": []}]}'
+   curl -s -w "\n%{time_total} s\n" -H "Content-Type: application/json" -X POST http://<elastic-ip>:8888/globi/action_play_card -d '{"version": "V0.2", "dealer": 1, "currentPlayer": 1, "playerView": 1, "trump": 4, "forehand": 0, "tricks": [{"cards": ["SQ", "S9", "S10", "SJ"], "points": 15, "win": 0, "first": 0}, {"cards": ["DQ", "DA", "D8"], "first": 0}], "jassTyp": "SCHIEBER_1000", "player": [{"hand": []}, {"hand": ["D7", "D6", "HA", "HK", "H9", "H7", "H6", "C8"]}, {"hand": []}, {"hand": []}]}'
    ```
    (In PowerShell use `curl.exe` and escape the inner quotes, or run it from the ssh session against `localhost`.)
-3. Test tournament: register `http://<elastic-ip>:8888/final` on http://jass.dl4g.labservices.ch and run a test game
+3. Test tournament: register `http://<elastic-ip>:8888/globi` on http://jass.dl4g.labservices.ch and run a test game
    against the provided bots. Watch `journalctl -u jass-bot -f`: there must be no `Error in action_...` lines, and
    each request should take about 2 s.
 4. Reboots: run `sudo reboot` on the server, wait a minute, and repeat check 1.
